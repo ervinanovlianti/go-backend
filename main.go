@@ -131,6 +131,73 @@ func createUserInDB(w http.ResponseWriter, r *http.Request) {
     })
 }
 
+func updateUserInDB(w http.ResponseWriter, r *http.Request, id int) {
+    var updatedUser User
+    err := json.NewDecoder(r.Body).Decode(&updatedUser)
+    if err != nil {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusBadRequest)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "invalid request body",
+            "error":   err.Error(),
+        })
+        return
+    }
+
+    // Validasi input
+    if updatedUser.Name == "" || updatedUser.Email == "" {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusBadRequest)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "name and email are required",
+        })
+        return
+    }
+
+    // Check if user exists
+    var exists bool
+    err = db.QueryRow("SELECT EXISTS(SELECT 1 FROM users WHERE id = ?)", id).Scan(&exists)
+    if err != nil {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusInternalServerError)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "failed to check user",
+            "error":   err.Error(),
+        })
+        return
+    }
+
+    if !exists {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusNotFound)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "user not found",
+        })
+        return
+    }
+
+    // Update user
+    _, err = db.Exec("UPDATE users SET name = ?, email = ? WHERE id = ?",
+        updatedUser.Name, updatedUser.Email, id)
+    if err != nil {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusInternalServerError)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "failed to update user",
+            "error":   err.Error(),
+        })
+        return
+    }
+
+    updatedUser.ID = id
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(map[string]interface{}{
+        "message": "user updated successfully",
+        "data":    updatedUser,
+    })
+}
+
 
 func enableCORS(w http.ResponseWriter) {
     w.Header().Set("Access-Control-Allow-Origin", "*")
