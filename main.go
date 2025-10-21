@@ -198,6 +198,45 @@ func updateUserInDB(w http.ResponseWriter, r *http.Request, id int) {
     })
 }
 
+func deleteUserFromDB(w http.ResponseWriter, r *http.Request, id int) {
+    var exists bool
+    err := db.QueryRow("SELECT EXISTS(SELECT 1 FROM users WHERE id = ?)", id).Scan(&exists)
+    if err != nil {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusInternalServerError)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "failed to check user",
+            "error":   err.Error(),
+        })
+        return
+    }
+
+    if !exists {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusNotFound)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "user not found",
+        })
+        return
+    }
+
+    // Delete user
+    _, err = db.Exec("DELETE FROM users WHERE id = ?", id)
+    if err != nil {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusInternalServerError)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "failed to delete user",
+            "error":   err.Error(),
+        })
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(map[string]string{
+        "message": "user deleted successfully",
+    })
+}
 
 func enableCORS(w http.ResponseWriter) {
     w.Header().Set("Access-Control-Allow-Origin", "*")
