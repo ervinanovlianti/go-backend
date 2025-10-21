@@ -1,0 +1,13 @@
+# Binary files
+*.exe
+*.out
+*.test
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# OS files
+.DS_Store
+Thumbs.db
