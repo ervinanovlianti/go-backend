@@ -1,0 +1,85 @@
+package main
+
+import (
+    "database/sql"
+    "encoding/json"
+    "fmt"
+    "log"
+    "net/http"
+
+    _ "github.com/go-sql-driver/mysql"
+)
+
+var db *sql.DB
+
+type User struct {
+    ID    int    `json:"id"`
+    Name  string `json:"name"`
+    Email string `json:"email"`
+}
+
+func initDB() {
+    var err error
+    dsn := "root:toor@tcp(localhost:3308)/example"
+
+    db, err = sql.Open("mysql", dsn)
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    err = db.Ping()
+    if err != nil {
+        log.Fatal("Cannot connect to database:", err)
+    }
+
+    fmt.Println("Database connected successfully!")
+}
+
+func enableCORS(w http.ResponseWriter) {
+    w.Header().Set("Access-Control-Allow-Origin", "*")
+    w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+    w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+}
+
+func main() {
+    initDB()
+    defer db.Close()
+
+    http.HandleFunc("/users", func(w http.ResponseWriter, r *http.Request) {
+        enableCORS(w)
+        if r.Method == http.MethodGet {
+            getUsersFromDB(w, r)
+        } else if r.Method == http.MethodPost {
+            createUserInDB(w, r)
+        }
+    })
+
+    http.HandleFunc("/user/", func(w http.ResponseWriter, r *http.Request) {
+        enableCORS(w)
+
+        if r.Method == http.MethodOptions {
+            return
+        }
+
+        var id int
+        _, err := fmt.Sscanf(r.URL.Path, "/user/%d", &id)
+        if err != nil {
+            http.Error(w, "Invalid user ID", http.StatusBadRequest)
+            return
+        }
+
+        if r.Method == http.MethodGet {
+            getUserByIdFromDB(w, r, id)
+        } else if r.Method == http.MethodPut {
+            updateUserInDB(w, r, id)
+        } else if r.Method == http.MethodDelete {
+            deleteUserFromDB(w, r, id)
+        } else {
+            http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+        }
+    })
+
+
+    fmt.Println("Server running on http://localhost:8000")
+    http.ListenAndServe(":8000", nil)
+}
