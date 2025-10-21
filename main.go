@@ -85,6 +85,52 @@ func getUserByIdFromDB(w http.ResponseWriter, r *http.Request, id int) {
     json.NewEncoder(w).Encode(user)
 }
 
+func createUserInDB(w http.ResponseWriter, r *http.Request) {
+    var newUser User
+    err := json.NewDecoder(r.Body).Decode(&newUser)
+    if err != nil {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusBadRequest)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "invalid request body",
+            "error":   err.Error(),
+        })
+        return
+    }
+
+    // Validasi input
+    if newUser.Name == "" || newUser.Email == "" {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusBadRequest)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "name and email are required",
+        })
+        return
+    }
+
+    result, err := db.Exec("INSERT INTO users (name, email) VALUES (?, ?)",
+        newUser.Name, newUser.Email)
+    if err != nil {
+        w.Header().Set("Content-Type", "application/json")
+        w.WriteHeader(http.StatusInternalServerError)
+        json.NewEncoder(w).Encode(map[string]string{
+            "message": "failed to create user",
+            "error":   err.Error(),
+        })
+        return
+    }
+
+    id, _ := result.LastInsertId()
+    newUser.ID = int(id)
+
+    w.Header().Set("Content-Type", "application/json")
+    w.WriteHeader(http.StatusCreated)
+    json.NewEncoder(w).Encode(map[string]interface{}{
+        "message": "user created successfully",
+        "data":    newUser,
+    })
+}
+
 
 func enableCORS(w http.ResponseWriter) {
     w.Header().Set("Access-Control-Allow-Origin", "*")
