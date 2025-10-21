@@ -67,6 +67,24 @@ func getUsersFromDB(w http.ResponseWriter, r *http.Request) {
     json.NewEncoder(w).Encode(users)
 }
 
+func getUserByIdFromDB(w http.ResponseWriter, r *http.Request, id int) {
+    var user User
+    err := db.QueryRow("SELECT id, name, email FROM users WHERE id = ?", id).
+        Scan(&user.ID, &user.Name, &user.Email)
+
+    if err == sql.ErrNoRows {
+        http.Error(w, "User not found", http.StatusNotFound)
+        return
+    }
+    if err != nil {
+        http.Error(w, err.Error(), http.StatusInternalServerError)
+        return
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(user)
+}
+
 
 func enableCORS(w http.ResponseWriter) {
     w.Header().Set("Access-Control-Allow-Origin", "*")
